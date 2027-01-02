@@ -44,6 +44,7 @@ BENCHMARK_TICKER = "SPY"
 MIN_TICKERS = 2
 MIN_OBSERVATIONS = 60          # ~3 months of trading days; fewer is not meaningful
 CACHE_TTL_SECONDS = 60 * 60    # Yahoo data is cached for one hour
+FRONTIER_POINTS = 30           # one constrained solve per point; 30 is visually smooth
 
 COLORS = {
     "Max Sharpe": "#22D3EE",      # cyan
@@ -166,6 +167,43 @@ def fetch_prices(
             missing.append(ticker)
 
     return prices, missing, None
+
+
+@st.cache_data(ttl=CACHE_TTL_SECONDS, show_spinner=False)
+def run_optimization(
+    mu: pd.Series,
+    cov: pd.DataFrame,
+    risk_free_rate: float,
+    long_only: bool,
+    max_weight: float,
+    n_points: int,
+) -> tuple[pd.Series | None, pd.Series | None, pd.DataFrame, str | None, str | None]:
+    """Solve max-Sharpe, min-volatility and the efficient frontier.
+
+    Cached on the inputs, so UI-only reruns (theme, layout, widgets that do not
+    change these values) never re-run the solver. Errors are returned rather
+    than raised so the message is shown to the user.
+
+    Returns (max_sharpe, min_vol, frontier, optimization_error, frontier_error).
+    """
+    empty_frontier = pd.DataFrame(columns=["volatility", "return"])
+    try:
+        max_sharpe = portfolio.max_sharpe_weights(
+            mu, cov, risk_free_rate, long_only=long_only, max_weight=max_weight
+        )
+        min_vol = portfolio.min_volatility_weights(
+            mu, cov, long_only=long_only, max_weight=max_weight
+        )
+    except ValueError as exc:
+        return None, None, empty_frontier, str(exc), None
+
+    try:
+        frontier = portfolio.efficient_frontier(
+            mu, cov, long_only=long_only, max_weight=max_weight, n_points=n_points
+        )
+    except ValueError as exc:
+        return max_sharpe, min_vol, empty_frontier, None, str(exc)
+    return max_sharpe, min_vol, frontier, None, None
 
 
 def metrics_row(name: str, metrics: portfolio.PortfolioMetrics) -> dict[str, str]:
@@ -346,8 +384,14 @@ def make_correlation_heatmap(corr: pd.DataFrame) -> go.Figure:
 # ---------------------------------------------------------------------------
 st.set_page_config(page_title="Portfolio Optimizer", layout="wide")
 
-STYLESHEET = Path(__file__).with_name("styles.css")
-st.markdown(f"<style>{STYLESHEET.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
+@st.cache_resource(show_spinner=False)
+def load_stylesheet() -> str:
+    return Path(__file__).with_name("styles.css").read_text(encoding="utf-8")
+
+
+# Fonts (Plus Jakarta Sans, JetBrains Mono) are loaded once by the Streamlit
+# theme in .streamlit/config.toml, so the stylesheet needs no blocking @import.
+st.markdown(f"<style>{load_stylesheet()}</style>", unsafe_allow_html=True)
 
 
 def ticker_chips_html(symbols: list[str], limit: int = 30) -> str:
@@ -438,7 +482,7 @@ end_for_download = (end_date + timedelta(days=1)).isoformat()
 # ---------------------------------------------------------------------------
 # Data download
 # ---------------------------------------------------------------------------
-with st.spinner("Downloading prices from Yahoo Finance..."):
+with st.spinner(f"Fetching {len(tickers)} tickers from Yahoo Finance (cached for 1 hour after the first load)..."):
     prices, missing, error = fetch_prices(
         tuple(tickers), start_date.isoformat(), end_for_download
     )
@@ -520,16 +564,16 @@ if long_only and max_weight * n_assets < 1.0 - 1e-9:
 # ---------------------------------------------------------------------------
 # Optimization
 # ---------------------------------------------------------------------------
-try:
-    max_sharpe = portfolio.max_sharpe_weights(
-        mu, cov, risk_free_rate, long_only=long_only, max_weight=max_weight
+with st.spinner("Optimizing portfolios and tracing the efficient frontier..."):
+    max_sharpe, min_vol, frontier, optimization_error, frontier_error = run_optimization(
+        mu, cov, risk_free_rate, long_only, max_weight, FRONTIER_POINTS
     )
-    min_vol = portfolio.min_volatility_weights(
-        mu, cov, long_only=long_only, max_weight=max_weight
-    )
-except ValueError as exc:
-    st.error(str(exc))
+
+if optimization_error is not None:
+    st.error(optimization_error)
     st.stop()
+if frontier_error is not None:
+    st.error(f"Could not trace the efficient frontier: {frontier_error}")
 
 equal_weights = pd.Series(np.full(n_assets, 1.0 / n_assets), index=mu.index)
 weights_map = {
@@ -537,14 +581,6 @@ weights_map = {
     "Min Volatility": min_vol,
     "Equal Weight": equal_weights,
 }
-
-try:
-    frontier = portfolio.efficient_frontier(
-        mu, cov, long_only=long_only, max_weight=max_weight, n_points=40
-    )
-except ValueError as exc:
-    st.error(f"Could not trace the efficient frontier: {exc}")
-    frontier = pd.DataFrame(columns=["volatility", "return"])
 
 # ---------------------------------------------------------------------------
 # Metrics (portfolios + SPY benchmark)
