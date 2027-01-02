@@ -25,6 +25,8 @@ hour with `st.cache_data` so reruns stay fast and polite to the provider.
 from __future__ import annotations
 
 from datetime import date, timedelta
+from html import escape
+from pathlib import Path
 import time
 
 import numpy as np
@@ -42,13 +44,31 @@ BENCHMARK_TICKER = "SPY"
 MIN_TICKERS = 2
 MIN_OBSERVATIONS = 60          # ~3 months of trading days; fewer is not meaningful
 CACHE_TTL_SECONDS = 60 * 60    # Yahoo data is cached for one hour
+FRONTIER_POINTS = 30           # one constrained solve per point; 30 is visually smooth
 
 COLORS = {
-    "Max Sharpe": "#1f77b4",
-    "Min Volatility": "#2ca02c",
-    "Equal Weight": "#ff7f0e",
-    "SPY": "#7f7f7f",
+    "Max Sharpe": "#22D3EE",      # cyan
+    "Min Volatility": "#34D399",  # emerald
+    "Equal Weight": "#A78BFA",    # violet
+    "SPY": "#FBBF24",             # amber
 }
+
+# Obsidian palette shared by the CSS (styles.css) and the Plotly charts.
+SURFACE_2 = "#162033"
+TEXT = "#E6EBF5"
+MUTED = "#94A3B8"
+GRID = "rgba(148, 163, 184, 0.12)"
+HAIRLINE = "rgba(148, 163, 184, 0.28)"
+ASSET_COLOR = "#94A3B8"
+FRONTIER_COLOR = "#CBD5E1"
+CHIP_ACCENTS = ["#34D399", "#22D3EE", "#A78BFA", "#FBBF24"]
+
+SANS_FONT = "Plus Jakarta Sans, Inter, system-ui, sans-serif"
+MONO_FONT = "JetBrains Mono, ui-monospace, Menlo, monospace"
+
+# Plotly only offers named easings; cubic-out is the closest to
+# cubic-bezier(0.22, 1, 0.36, 1).
+CHART_TRANSITION = dict(duration=260, easing="cubic-out")
 
 
 # ---------------------------------------------------------------------------
@@ -149,6 +169,43 @@ def fetch_prices(
     return prices, missing, None
 
 
+@st.cache_data(ttl=CACHE_TTL_SECONDS, show_spinner=False)
+def run_optimization(
+    mu: pd.Series,
+    cov: pd.DataFrame,
+    risk_free_rate: float,
+    long_only: bool,
+    max_weight: float,
+    n_points: int,
+) -> tuple[pd.Series | None, pd.Series | None, pd.DataFrame, str | None, str | None]:
+    """Solve max-Sharpe, min-volatility and the efficient frontier.
+
+    Cached on the inputs, so UI-only reruns (theme, layout, widgets that do not
+    change these values) never re-run the solver. Errors are returned rather
+    than raised so the message is shown to the user.
+
+    Returns (max_sharpe, min_vol, frontier, optimization_error, frontier_error).
+    """
+    empty_frontier = pd.DataFrame(columns=["volatility", "return"])
+    try:
+        max_sharpe = portfolio.max_sharpe_weights(
+            mu, cov, risk_free_rate, long_only=long_only, max_weight=max_weight
+        )
+        min_vol = portfolio.min_volatility_weights(
+            mu, cov, long_only=long_only, max_weight=max_weight
+        )
+    except ValueError as exc:
+        return None, None, empty_frontier, str(exc), None
+
+    try:
+        frontier = portfolio.efficient_frontier(
+            mu, cov, long_only=long_only, max_weight=max_weight, n_points=n_points
+        )
+    except ValueError as exc:
+        return max_sharpe, min_vol, empty_frontier, None, str(exc)
+    return max_sharpe, min_vol, frontier, None, None
+
+
 def metrics_row(name: str, metrics: portfolio.PortfolioMetrics) -> dict[str, str]:
     """Format one PortfolioMetrics object as a display row."""
     sharpe = f"{metrics.sharpe:.2f}" if np.isfinite(metrics.sharpe) else "n/a"
@@ -165,6 +222,34 @@ def metrics_row(name: str, metrics: portfolio.PortfolioMetrics) -> dict[str, str
 # ---------------------------------------------------------------------------
 # Charts (Plotly)
 # ---------------------------------------------------------------------------
+def style_figure(fig: go.Figure) -> go.Figure:
+    """Apply the shared obsidian theme: transparent canvas, mono numerics, soft grid."""
+    fig.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family=SANS_FONT, color=MUTED, size=12),
+        legend=dict(font=dict(family=SANS_FONT, color=TEXT, size=12), bgcolor="rgba(0,0,0,0)"),
+        hoverlabel=dict(
+            bgcolor=SURFACE_2,
+            bordercolor=HAIRLINE,
+            font=dict(family=MONO_FONT, color=TEXT, size=12),
+        ),
+        transition=CHART_TRANSITION,
+        modebar=dict(bgcolor="rgba(0,0,0,0)", color=MUTED, activecolor=TEXT),
+    )
+    fig.update_xaxes(
+        gridcolor=GRID, zerolinecolor=GRID, linecolor=GRID,
+        tickfont=dict(family=MONO_FONT, size=11, color=MUTED),
+        title_font=dict(family=SANS_FONT, size=12, color=MUTED),
+    )
+    fig.update_yaxes(
+        gridcolor=GRID, zerolinecolor=GRID, linecolor=GRID,
+        tickfont=dict(family=MONO_FONT, size=11, color=MUTED),
+        title_font=dict(family=SANS_FONT, size=12, color=MUTED),
+    )
+    return fig
+
+
 def make_frontier_chart(frontier, assets, markers) -> go.Figure:
     """Scatter of individual assets, the efficient frontier, and key portfolios."""
     fig = go.Figure()
@@ -175,7 +260,8 @@ def make_frontier_chart(frontier, assets, markers) -> go.Figure:
         mode="markers+text",
         text=assets.index,
         textposition="top center",
-        marker=dict(size=9, color="#9aa5b1"),
+        textfont=dict(family=MONO_FONT, size=11, color=MUTED),
+        marker=dict(size=9, color=ASSET_COLOR),
         name="Individual assets",
         hovertemplate="%{text}<br>Volatility %{x:.1%}<br>Return %{y:.1%}<extra></extra>",
     ))
@@ -185,7 +271,7 @@ def make_frontier_chart(frontier, assets, markers) -> go.Figure:
             x=frontier["volatility"],
             y=frontier["return"],
             mode="lines",
-            line=dict(color="#1f77b4", width=3),
+            line=dict(color=FRONTIER_COLOR, width=2.5, shape="spline", smoothing=0.6),
             name="Efficient frontier",
             hovertemplate="Volatility %{x:.1%}<br>Return %{y:.1%}<extra></extra>",
         ))
@@ -196,7 +282,7 @@ def make_frontier_chart(frontier, assets, markers) -> go.Figure:
             y=[metrics.annual_return],
             mode="markers",
             name=name,
-            marker=dict(size=14, color=color, symbol=symbol, line=dict(width=1, color="white")),
+            marker=dict(size=14, color=color, symbol=symbol, line=dict(width=1.5, color="#0A0E17")),
             hovertemplate=f"{name}<br>Volatility %{{x:.1%}}<br>Return %{{y:.1%}}<extra></extra>",
         ))
 
@@ -209,7 +295,7 @@ def make_frontier_chart(frontier, assets, markers) -> go.Figure:
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
         margin=dict(l=10, r=10, t=50, b=10),
     )
-    return fig
+    return style_figure(fig)
 
 
 def make_weights_chart(weights_df: pd.DataFrame) -> go.Figure:
@@ -230,7 +316,7 @@ def make_weights_chart(weights_df: pd.DataFrame) -> go.Figure:
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
         margin=dict(l=10, r=10, t=40, b=10),
     )
-    return fig
+    return style_figure(fig)
 
 
 def make_growth_chart(returns, weights_map, spy_returns) -> go.Figure:
@@ -265,7 +351,7 @@ def make_growth_chart(returns, weights_map, spy_returns) -> go.Figure:
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
         margin=dict(l=10, r=10, t=40, b=10),
     )
-    return fig
+    return style_figure(fig)
 
 
 def make_correlation_heatmap(corr: pd.DataFrame) -> go.Figure:
@@ -276,19 +362,69 @@ def make_correlation_heatmap(corr: pd.DataFrame) -> go.Figure:
         y=list(corr.index),
         zmin=-1.0,
         zmax=1.0,
-        colorscale="RdBu",
+        colorscale=[[0.0, "#6D4FD8"], [0.5, "#162033"], [1.0, "#0E8FA8"]],
         text=np.round(corr.to_numpy(), 2),
         texttemplate="%{text}",
-        colorbar=dict(title="Correlation"),
+        textfont=dict(family=MONO_FONT, size=12, color=TEXT),
+        hoverongaps=False,
+        xgap=2,
+        ygap=2,
+        colorbar=dict(
+            title=dict(text="Correlation", font=dict(family=SANS_FONT, color=MUTED, size=12)),
+            tickfont=dict(family=MONO_FONT, color=MUTED, size=11),
+            outlinewidth=0,
+        ),
     ))
     fig.update_layout(height=460, margin=dict(l=10, r=10, t=30, b=10))
-    return fig
+    return style_figure(fig)
 
 
 # ---------------------------------------------------------------------------
 # Page setup
 # ---------------------------------------------------------------------------
 st.set_page_config(page_title="Portfolio Optimizer", layout="wide")
+
+@st.cache_resource(show_spinner=False)
+def load_stylesheet() -> str:
+    return Path(__file__).with_name("styles.css").read_text(encoding="utf-8")
+
+
+# Fonts (Plus Jakarta Sans, JetBrains Mono) are loaded once by the Streamlit
+# theme in .streamlit/config.toml, so the stylesheet needs no blocking @import.
+st.markdown(f"<style>{load_stylesheet()}</style>", unsafe_allow_html=True)
+
+
+def ticker_chips_html(symbols: list[str], limit: int = 30) -> str:
+    """Pill row previewing the parsed tickers. Symbols are escaped: they are user input."""
+    if not symbols:
+        return ""
+    shown = symbols[:limit]
+    chips = "".join(
+        f'<span class="chip" style="--i:{index};--accent:{CHIP_ACCENTS[index % len(CHIP_ACCENTS)]}">'
+        f"{escape(symbol)}</span>"
+        for index, symbol in enumerate(shown)
+    )
+    extra = len(symbols) - len(shown)
+    if extra > 0:
+        chips += f'<span class="chip-hint">+{extra} more</span>'
+    return f'<div class="chips">{chips}</div>'
+
+
+def kpi_cards_html(cards: list[tuple[str, portfolio.PortfolioMetrics]]) -> str:
+    """Headline Sharpe / return / volatility cards, one per portfolio."""
+    parts = []
+    for index, (name, metrics) in enumerate(cards):
+        color = COLORS.get(name, COLORS["Max Sharpe"])
+        sharpe = f"{metrics.sharpe:.2f}" if np.isfinite(metrics.sharpe) else "n/a"
+        parts.append(
+            f'<div class="kpi" style="--accent:{color};--i:{index}">'
+            f'<div class="kpi-label"><span class="dot"></span>{escape(name)}</div>'
+            f'<div class="kpi-value">{sharpe}<span class="kpi-unit">SHARPE</span></div>'
+            f'<div class="kpi-sub"><span>Return<b>{metrics.annual_return:.1%}</b></span>'
+            f'<span>Vol<b>{metrics.annual_volatility:.1%}</b></span></div>'
+            f"</div>"
+        )
+    return f'<div class="kpi-grid">{"".join(parts)}</div>'
 
 st.title("Portfolio Optimizer")
 st.markdown(
@@ -307,6 +443,7 @@ with st.sidebar:
         height=90,
         help="Yahoo Finance symbols, e.g. AAPL, MSFT, BRK-B. SPY is always loaded as the benchmark.",
     )
+    st.markdown(ticker_chips_html(parse_tickers(tickers_raw)), unsafe_allow_html=True)
     today = date.today()
     start_date = st.date_input("Start date", value=today - timedelta(days=3 * 365), max_value=today)
     end_date = st.date_input("End date", value=today, max_value=today)
@@ -345,7 +482,7 @@ end_for_download = (end_date + timedelta(days=1)).isoformat()
 # ---------------------------------------------------------------------------
 # Data download
 # ---------------------------------------------------------------------------
-with st.spinner("Downloading prices from Yahoo Finance..."):
+with st.spinner(f"Fetching {len(tickers)} tickers from Yahoo Finance (cached for 1 hour after the first load)..."):
     prices, missing, error = fetch_prices(
         tuple(tickers), start_date.isoformat(), end_for_download
     )
@@ -427,16 +564,16 @@ if long_only and max_weight * n_assets < 1.0 - 1e-9:
 # ---------------------------------------------------------------------------
 # Optimization
 # ---------------------------------------------------------------------------
-try:
-    max_sharpe = portfolio.max_sharpe_weights(
-        mu, cov, risk_free_rate, long_only=long_only, max_weight=max_weight
+with st.spinner("Optimizing portfolios and tracing the efficient frontier..."):
+    max_sharpe, min_vol, frontier, optimization_error, frontier_error = run_optimization(
+        mu, cov, risk_free_rate, long_only, max_weight, FRONTIER_POINTS
     )
-    min_vol = portfolio.min_volatility_weights(
-        mu, cov, long_only=long_only, max_weight=max_weight
-    )
-except ValueError as exc:
-    st.error(str(exc))
+
+if optimization_error is not None:
+    st.error(optimization_error)
     st.stop()
+if frontier_error is not None:
+    st.error(f"Could not trace the efficient frontier: {frontier_error}")
 
 equal_weights = pd.Series(np.full(n_assets, 1.0 / n_assets), index=mu.index)
 weights_map = {
@@ -444,14 +581,6 @@ weights_map = {
     "Min Volatility": min_vol,
     "Equal Weight": equal_weights,
 }
-
-try:
-    frontier = portfolio.efficient_frontier(
-        mu, cov, long_only=long_only, max_weight=max_weight, n_points=40
-    )
-except ValueError as exc:
-    st.error(f"Could not trace the efficient frontier: {exc}")
-    frontier = pd.DataFrame(columns=["volatility", "return"])
 
 # ---------------------------------------------------------------------------
 # Metrics (portfolios + SPY benchmark)
@@ -475,13 +604,21 @@ if spy_available:
 # ---------------------------------------------------------------------------
 # Display
 # ---------------------------------------------------------------------------
-st.caption(
-    f"Using {n_assets} assets from {returns.index[0].date()} to "
-    f"{returns.index[-1].date()} ({len(returns)} trading days). "
-    f"Risk-free rate: {risk_free_pct:.2f}%, "
+st.markdown(
+    f'<div class="summary-line">Using <span class="num">{n_assets}</span> assets from '
+    f'<span class="num">{returns.index[0].date()}</span> to '
+    f'<span class="num">{returns.index[-1].date()}</span> '
+    f'(<span class="num">{len(returns)}</span> trading days). '
+    f'Risk-free rate: <span class="num">{risk_free_pct:.2f}%</span>, '
     f"{'long-only' if long_only else 'short selling allowed'}, "
-    f"max weight {max_weight_pct}%."
+    f'max weight <span class="num">{max_weight_pct}%</span>.</div>',
+    unsafe_allow_html=True,
 )
+
+kpi_entries = [(name, metric_by_name[name]) for name in weights_map]
+if spy_metrics is not None:
+    kpi_entries.append(("SPY", spy_metrics))
+st.markdown(kpi_cards_html(kpi_entries), unsafe_allow_html=True)
 
 st.subheader("Risk/return comparison")
 st.caption(
