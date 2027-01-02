@@ -1,0 +1,370 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+:root {
+  --bg: #0A0E17;
+  --surface: #111827;
+  --surface-2: #162033;
+  --surface-3: #1B2740;
+  --text: #E6EBF5;
+  --muted: #94A3B8;
+  --faint: #64748B;
+  --hairline: rgba(148, 163, 184, 0.14);
+  --hairline-strong: rgba(148, 163, 184, 0.28);
+  --emerald: #34D399;
+  --cyan: #22D3EE;
+  --violet: #A78BFA;
+  --amber: #FBBF24;
+  --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 150ms;
+  --t-base: 200ms;
+  --t-slow: 260ms;
+}
+
+/* ---------- Base ---------- */
+html, body, .stApp {
+  background: var(--bg) !important;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+.stApp, .stApp p, .stApp label, .stApp li, .stApp span, .stApp button, .stApp input, .stApp textarea {
+  font-family: var(--font-sans);
+}
+
+header[data-testid="stHeader"] {
+  background: rgba(10, 14, 23, 0.72);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--hairline);
+}
+
+[data-testid="stMainBlockContainer"] {
+  padding-top: 3.5rem;
+  max-width: 1280px;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-sans) !important;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+h1 { font-weight: 800 !important; letter-spacing: -0.035em; }
+h2, h3 { font-weight: 700 !important; }
+
+.stApp a { color: var(--cyan); transition: color var(--t-fast) var(--ease); }
+.stApp a:hover { color: #67E8F9; }
+
+code, kbd, pre, .num, .mono {
+  font-family: var(--font-mono) !important;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1, 'zero' 0;
+}
+.stApp code {
+  background: var(--surface-2);
+  color: var(--cyan);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  padding: 0.08em 0.4em;
+}
+
+[data-testid="stCaptionContainer"], .stApp small {
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+hr { border-color: var(--hairline) !important; }
+
+/* ---------- Sidebar ---------- */
+[data-testid="stSidebar"] {
+  background: var(--surface) !important;
+  border-right: 1px solid var(--hairline);
+}
+[data-testid="stSidebar"] h2 {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+  font-weight: 700 !important;
+}
+
+/* Widget labels */
+[data-testid="stWidgetLabel"] p, .stApp label p {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.82rem;
+  letter-spacing: 0.01em;
+}
+
+/* ---------- Inputs ---------- */
+[data-baseweb="input"], [data-baseweb="textarea"], [data-baseweb="select"] > div {
+  background: #0D1322 !important;
+  border: 1px solid var(--hairline) !important;
+  border-radius: 10px !important;
+  transition: border-color var(--t-base) var(--ease), box-shadow var(--t-base) var(--ease),
+              background-color var(--t-base) var(--ease);
+}
+[data-baseweb="input"]:hover, [data-baseweb="textarea"]:hover {
+  border-color: var(--hairline-strong) !important;
+}
+[data-baseweb="input"]:focus-within, [data-baseweb="textarea"]:focus-within {
+  border-color: var(--cyan) !important;
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.18);
+}
+[data-baseweb="base-input"] { background: transparent !important; }
+[data-baseweb="input"] input, [data-baseweb="textarea"] textarea {
+  font-family: var(--font-mono) !important;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+/* Number stepper buttons */
+[data-testid="stNumberInputStepUp"], [data-testid="stNumberInputStepDown"], .stButton > button {
+  background: var(--surface-2) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--hairline) !important;
+  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease),
+              transform var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+[data-testid="stNumberInputStepUp"]:hover, [data-testid="stNumberInputStepDown"]:hover, .stButton > button:hover {
+  background: var(--surface-3) !important;
+  border-color: var(--cyan) !important;
+  color: var(--cyan) !important;
+}
+[data-testid="stNumberInputStepUp"]:active, [data-testid="stNumberInputStepDown"]:active, .stButton > button:active {
+  transform: scale(0.96);
+}
+
+/* Checkbox */
+[data-testid="stCheckbox"] label { transition: color var(--t-fast) var(--ease); }
+[data-testid="stCheckbox"] label:hover p { color: var(--text); }
+[data-testid="stCheckbox"] [data-baseweb="checkbox"] > span:first-child {
+  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease),
+              transform var(--t-fast) var(--ease);
+}
+[data-testid="stCheckbox"] label:active [data-baseweb="checkbox"] > span:first-child { transform: scale(0.92); }
+
+/* Slider */
+[data-testid="stSlider"] [role="slider"] {
+  background: var(--cyan) !important;
+  box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.16);
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-base) var(--ease);
+}
+[data-testid="stSlider"] [role="slider"]:hover,
+[data-testid="stSlider"] [role="slider"]:focus-visible {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 7px rgba(34, 211, 238, 0.2);
+}
+[data-testid="stSliderThumbValue"], [data-testid="stSliderThumbValue"] p,
+[data-testid="stTickBarMin"], [data-testid="stTickBarMax"] {
+  font-family: var(--font-mono) !important;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+}
+[data-testid="stSliderThumbValue"] { color: var(--cyan); }
+[data-testid="stTickBarMin"], [data-testid="stTickBarMax"] { color: var(--faint); }
+
+/* ---------- Tabs ---------- */
+[data-baseweb="tab-list"] { gap: 0.25rem; border-bottom: 1px solid var(--hairline); }
+[data-baseweb="tab"] {
+  font-weight: 600;
+  color: var(--muted);
+  border-radius: 8px 8px 0 0;
+  transition: color var(--t-base) var(--ease), background-color var(--t-base) var(--ease);
+}
+[data-baseweb="tab"]:hover { color: var(--text); background: rgba(148, 163, 184, 0.08); }
+[data-baseweb="tab"][aria-selected="true"] { color: var(--cyan); }
+[data-baseweb="tab-highlight"] {
+  background: var(--cyan) !important;
+  transition: left var(--t-slow) var(--ease), width var(--t-slow) var(--ease) !important;
+}
+
+/* ---------- Cards: charts, tables, expanders ---------- */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+[data-testid="stElementContainer"] {
+  transition: opacity var(--t-base) var(--ease);
+}
+
+[data-testid="stPlotlyChart"] {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  padding: 0.5rem 0.5rem 0.25rem;
+  animation: rise var(--t-slow) var(--ease) both;
+  transition: border-color var(--t-base) var(--ease), box-shadow var(--t-base) var(--ease);
+}
+[data-testid="stPlotlyChart"]:hover {
+  border-color: var(--hairline-strong);
+  box-shadow: 0 8px 28px rgba(2, 6, 14, 0.45);
+}
+
+[data-testid="stDataFrame"] {
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  overflow: hidden;
+  animation: fade var(--t-slow) var(--ease) both;
+  transition: border-color var(--t-base) var(--ease);
+}
+[data-testid="stDataFrame"]:hover { border-color: var(--hairline-strong); }
+
+[data-testid="stExpander"] details {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  transition: border-color var(--t-base) var(--ease), background-color var(--t-base) var(--ease);
+}
+[data-testid="stExpander"] details:hover { border-color: var(--hairline-strong); }
+[data-testid="stExpander"] details[open] { background: #0F1626; }
+[data-testid="stExpander"] summary {
+  font-weight: 600;
+  border-radius: 12px;
+  transition: color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+[data-testid="stExpander"] summary:hover { color: var(--cyan); background: rgba(34, 211, 238, 0.05); }
+[data-testid="stExpander"] details[open] > div { animation: fade var(--t-slow) var(--ease) both; }
+[data-testid="stExpander"] summary svg { transition: transform var(--t-base) var(--ease); }
+
+/* Alerts */
+[data-testid="stAlert"] {
+  background: var(--surface-2) !important;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  animation: rise var(--t-slow) var(--ease) both;
+}
+
+[data-testid="stSpinner"] { color: var(--muted); }
+[data-testid="stSpinner"] i, [data-testid="stSpinner"] svg { border-top-color: var(--cyan) !important; }
+
+/* ---------- Ticker chips ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: -0.25rem 0 0.5rem; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  cursor: default;
+  animation: rise var(--t-slow) var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 30ms);
+  transition: transform var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease),
+              background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.chip::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent, var(--cyan));
+}
+.chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent, var(--cyan));
+  background: var(--surface-3);
+}
+.chip-hint { color: var(--faint); font-size: 0.76rem; }
+
+/* ---------- KPI cards ---------- */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.85rem;
+  margin: 0.5rem 0 1rem;
+}
+.kpi {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  padding: 1rem 1.1rem 0.95rem;
+  overflow: hidden;
+  animation: rise var(--t-slow) var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+  transition: transform var(--t-base) var(--ease), border-color var(--t-base) var(--ease),
+              box-shadow var(--t-base) var(--ease), background-color var(--t-base) var(--ease);
+}
+.kpi::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 2px;
+  background: var(--accent);
+  opacity: 0.85;
+  transform: scaleX(0.28);
+  transform-origin: left;
+  transition: transform var(--t-slow) var(--ease);
+}
+.kpi:hover {
+  transform: translateY(-2px);
+  background: var(--surface-2);
+  border-color: var(--hairline-strong);
+  box-shadow: 0 10px 30px rgba(2, 6, 14, 0.5);
+}
+.kpi:hover::after { transform: scaleX(1); }
+.kpi-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.kpi-label .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.kpi-value {
+  margin-top: 0.55rem;
+  font-family: var(--font-mono);
+  font-size: 1.85rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--text);
+  line-height: 1.1;
+}
+.kpi-unit { font-family: var(--font-sans); font-size: 0.72rem; color: var(--faint); margin-left: 0.4rem; letter-spacing: 0.04em; }
+.kpi-sub {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.7rem;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+.kpi-sub b { font-family: var(--font-mono); font-weight: 500; color: var(--text); margin-left: 0.25rem; }
+
+.summary-line { color: var(--muted); font-size: 0.85rem; line-height: 1.7; }
+.summary-line .num { color: var(--text); font-size: 0.8rem; }
+
+/* ---------- Scrollbars ---------- */
+* { scrollbar-width: thin; scrollbar-color: #2A3853 transparent; }
+
+/* ---------- Focus ---------- */
+.stApp :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .chip:hover, .kpi:hover { transform: none; }
+}

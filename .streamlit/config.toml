@@ -1,0 +1,23 @@
+[theme]
+base = "dark"
+primaryColor = "#22D3EE"
+backgroundColor = "#0A0E17"
+secondaryBackgroundColor = "#111827"
+textColor = "#E6EBF5"
+borderColor = "#243049"
+baseRadius = "0.625rem"
+dataframeHeaderBackgroundColor = "#162033"
+redColor = "#E8877D"
+orangeColor = "#FBBF24"
+yellowColor = "#FBBF24"
+greenColor = "#34D399"
+blueColor = "#22D3EE"
+violetColor = "#A78BFA"
+font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
+
+[server]
+runOnSave = false
+
+[browser]
+gatherUsageStats = false
